@@ -1,4 +1,4 @@
-const MODE_NORMAL = 1, MODE_ENDLESS = 2, MODE_PRACTICE = 3, MODE_STAIRCASE = 4;
+const MODE_NORMAL = 1, MODE_ENDLESS = 2, MODE_PRACTICE = 3, MODE_STAIRCASE = 4, MODE_TRIANGLE = 5;
 
 (function (w) {
     'use strict';
@@ -22,7 +22,7 @@ const MODE_NORMAL = 1, MODE_ENDLESS = 2, MODE_PRACTICE = 3, MODE_STAIRCASE = 4;
     let lanes = Number(readSetting('lanes', 4));
     if (![4, 5, 6].includes(lanes)) lanes = 4;
     let mode = Number(readSetting('mode', MODE_NORMAL));
-    if (![MODE_NORMAL, MODE_ENDLESS, MODE_PRACTICE, MODE_STAIRCASE].includes(mode)) mode = MODE_NORMAL;
+    if (![MODE_NORMAL, MODE_ENDLESS, MODE_PRACTICE, MODE_STAIRCASE, MODE_TRIANGLE].includes(mode)) mode = MODE_NORMAL;
     let duration = Number(readSetting('duration', 20));
     if (!Number.isInteger(duration) || duration < 1 || duration > 3600) duration = 20;
     let soundMode = readSetting('sound', 'on');
@@ -46,15 +46,26 @@ const MODE_NORMAL = 1, MODE_ENDLESS = 2, MODE_PRACTICE = 3, MODE_STAIRCASE = 4;
         if (soundMode === 'on' && w.createjs && createjs.Sound) createjs.Sound.play(id);
     }
     function timedMode() { return mode === MODE_NORMAL; }
-    function modeText() { return I18N[{[MODE_NORMAL]: 'normal', [MODE_ENDLESS]: 'endless', [MODE_PRACTICE]: 'practice', [MODE_STAIRCASE]: 'staircase'}[mode]]; }
+    function modeText() { return I18N[{[MODE_NORMAL]: 'normal', [MODE_ENDLESS]: 'endless', [MODE_PRACTICE]: 'practice', [MODE_STAIRCASE]: 'staircase', [MODE_TRIANGLE]: 'triangle'}[mode]]; }
     // One complete sweep per group; keep its progress across recycled layers.
     let stairStep = 0, stairDirection = 1;
+    let triangleStep = 0, triangleDirection = 1;
     function nextColumn() {
-        if (mode !== MODE_STAIRCASE) return Math.floor(Math.random() * lanes);
-        if (stairStep === 0) stairDirection = Math.random() < 0.5 ? 1 : -1;
-        const col = stairDirection === 1 ? stairStep : lanes - 1 - stairStep;
-        stairStep = (stairStep + 1) % lanes;
-        return col;
+        if (mode === MODE_STAIRCASE) {
+            if (stairStep === 0) stairDirection = Math.random() < 0.5 ? 1 : -1;
+            const col = stairDirection === 1 ? stairStep : lanes - 1 - stairStep;
+            stairStep = (stairStep + 1) % lanes;
+            return col;
+        }
+        if (mode === MODE_TRIANGLE) {
+            if (triangleStep === 0) triangleDirection = Math.random() < 0.5 ? 1 : -1;
+            const peak = lanes - 1;
+            const distance = triangleStep <= peak ? triangleStep : 2 * peak - triangleStep;
+            const col = triangleDirection === 1 ? distance : peak - distance;
+            triangleStep = (triangleStep + 1) % (2 * peak + 1);
+            return col;
+        }
+        return Math.floor(Math.random() * lanes);
     }
     function updateHints() {
         $('#mode').text(modeText());
@@ -131,6 +142,7 @@ const MODE_NORMAL = 1, MODE_ENDLESS = 2, MODE_PRACTICE = 3, MODE_STAIRCASE = 4;
         targets = [];
         targetIndex = score = 0;
         stairStep = 0;
+        triangleStep = 0;
         playing = over = false;
         startedAt = endedAt = deadline = 0;
         board.classList.remove('flash');
@@ -202,7 +214,7 @@ const MODE_NORMAL = 1, MODE_ENDLESS = 2, MODE_PRACTICE = 3, MODE_STAIRCASE = 4;
             const wrong = target.layer.children[target.row * lanes + col];
             clearBad(wrong);
             wrong.classList.add('bad');
-            if (mode === MODE_PRACTICE || mode === MODE_STAIRCASE) {
+            if (mode === MODE_PRACTICE || mode === MODE_STAIRCASE || mode === MODE_TRIANGLE) {
                 const round = generation;
                 badTimers.set(wrong, setTimeout(() => {
                     if (round === generation) clearBad(wrong);
@@ -289,7 +301,7 @@ const MODE_NORMAL = 1, MODE_ENDLESS = 2, MODE_PRACTICE = 3, MODE_STAIRCASE = 4;
         restart();
     };
     w.changeMode = function (value) {
-        if (!welcome || ![MODE_NORMAL, MODE_ENDLESS, MODE_PRACTICE, MODE_STAIRCASE].includes(value)) return;
+        if (!welcome || ![MODE_NORMAL, MODE_ENDLESS, MODE_PRACTICE, MODE_STAIRCASE, MODE_TRIANGLE].includes(value)) return;
         mode = value;
         store('mode', mode);
         updateHints();
