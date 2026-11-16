@@ -49,7 +49,7 @@ const MODE_NORMAL = 1, MODE_ENDLESS = 2, MODE_PRACTICE = 3, MODE_STAIRCASE = 4, 
     function modeText() { return I18N[{[MODE_NORMAL]: 'normal', [MODE_ENDLESS]: 'endless', [MODE_PRACTICE]: 'practice', [MODE_STAIRCASE]: 'staircase', [MODE_TRIANGLE]: 'triangle'}[mode]]; }
     // One complete sweep per group; keep its progress across recycled layers.
     let stairStep = 0, stairDirection = 1;
-    let triangleStep = 0, triangleDirection = 1;
+    let triangleStep = 0, triangleOuter = 0, triangleCenter = 1;
     function nextColumn() {
         if (mode === MODE_STAIRCASE) {
             if (stairStep === 0) stairDirection = Math.random() < 0.5 ? 1 : -1;
@@ -58,11 +58,13 @@ const MODE_NORMAL = 1, MODE_ENDLESS = 2, MODE_PRACTICE = 3, MODE_STAIRCASE = 4, 
             return col;
         }
         if (mode === MODE_TRIANGLE) {
-            if (triangleStep === 0) triangleDirection = Math.random() < 0.5 ? 1 : -1;
-            const peak = lanes - 1;
-            const distance = triangleStep <= peak ? triangleStep : 2 * peak - triangleStep;
-            const col = triangleDirection === 1 ? distance : peak - distance;
-            triangleStep = (triangleStep + 1) % (2 * peak + 1);
+            if (triangleStep === 0) {
+                const pair = Math.floor(Math.random() * (lanes - 1));
+                triangleOuter = Math.random() < 0.5 ? pair : pair + 1;
+                triangleCenter = triangleOuter === pair ? pair + 1 : pair;
+            }
+            const col = triangleStep === 1 ? triangleCenter : triangleOuter;
+            triangleStep = (triangleStep + 1) % 3;
             return col;
         }
         return Math.floor(Math.random() * lanes);
