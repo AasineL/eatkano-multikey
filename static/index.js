@@ -47,7 +47,7 @@ const MODE_TRIPLE_JACK = 6, MODE_CONTINUOUS_JACK = 7, MODE_FALLING = 8;
     let generation = 0;
     const pressed = new Set();
     const badTimers = new Map();
-    const FALL_TRAVEL = 1500, FALL_INTERVAL = 400, FALL_WINDOW = 140;
+    const FALL_TRAVEL = 1500, FALL_INTERVAL = 200, FALL_WINDOW = 140;
     const FALL_ACCELERATION = 0.02 / 1000, FALL_MAX_SPEED = 5;
     function validFallSpeed(value) {
         return value >= 0.5 && value <= FALL_MAX_SPEED && Number.isInteger(value * 10);
@@ -56,7 +56,7 @@ const MODE_TRIPLE_JACK = 6, MODE_CONTINUOUS_JACK = 7, MODE_FALLING = 8;
     if (!validFallSpeed(fallSpeed)) fallSpeed = 1;
     let fallAccelerate = readSetting('fallAccelerate', 'false') === 'true';
     let fallField, fallGuides, fallNotes, fallLine, fallLineY, fallEnd;
-    let falling = [], fallNext = 0, missed = 0, fallFrame = null, fallPausedAt = null;
+    let falling = [], fallNext = 0, fallLastColumn = -1, missed = 0, fallFrame = null, fallPausedAt = null;
 
     function playSound(id) {
         if (soundMode === 'on' && w.createjs && createjs.Sound) createjs.Sound.play(id);
@@ -183,7 +183,10 @@ const MODE_TRIPLE_JACK = 6, MODE_CONTINUOUS_JACK = 7, MODE_FALLING = 8;
         }
         let dueDistance = fallDistance(fallNext);
         while (dueDistance <= distance + FALL_TRAVEL + 1e-7) {
-            const col = nextColumn();
+            // Adjacent hit windows overlap, so consecutive notes must use different lanes.
+            const col = fallLastColumn < 0 ? nextColumn()
+                : (fallLastColumn + 1 + Math.floor(Math.random() * (lanes - 1))) % lanes;
+            fallLastColumn = col;
             const cell = document.createElement('div');
             cell.className = 'fall-note t1';
             cell.dataset.lane = col;
@@ -277,6 +280,7 @@ const MODE_TRIPLE_JACK = 6, MODE_CONTINUOUS_JACK = 7, MODE_FALLING = 8;
         targetIndex = score = 0;
         falling = [];
         fallNext = missed = 0;
+        fallLastColumn = -1;
         fallPausedAt = null;
         fallNotes.replaceChildren();
         for (const lane of fallGuides.children) for (const effect of lane.getAnimations?.() || []) effect.cancel();

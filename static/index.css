@@ -311,7 +311,7 @@ html, body { height: 100%; overflow: hidden; font-size: clamp(10px, 2.7vw, 20px)
     position: absolute;
     top: 0;
     width: calc(100% / var(--fall-lanes));
-    height: clamp(26px, 12dvh, 56px);
+    height: clamp(24px, 10dvh, 56px);
     background-repeat: no-repeat;
     background-position: center;
     pointer-events: none;
