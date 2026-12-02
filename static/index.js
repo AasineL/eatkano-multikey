@@ -1,5 +1,5 @@
 const MODE_NORMAL = 1, MODE_ENDLESS = 2, MODE_PRACTICE = 3, MODE_STAIRCASE = 4, MODE_TRIANGLE = 5;
-const MODE_TRIPLE_JACK = 6, MODE_CONTINUOUS_JACK = 7;
+const MODE_TRIPLE_JACK = 6, MODE_CONTINUOUS_JACK = 7, MODE_FALLING = 8;
 
 (function (w) {
     'use strict';
@@ -20,10 +20,15 @@ const MODE_TRIPLE_JACK = 6, MODE_CONTINUOUS_JACK = 7;
     $('[data-placeholder-i18n]').each(function () { $(this).attr('placeholder', I18N[this.dataset.placeholderI18n]); });
     $('html').attr('lang', I18N.lang || lang);
 
+    const modeLabels = {
+        [MODE_NORMAL]: 'normal', [MODE_ENDLESS]: 'endless', [MODE_PRACTICE]: 'practice',
+        [MODE_STAIRCASE]: 'staircase', [MODE_TRIANGLE]: 'triangle', [MODE_TRIPLE_JACK]: 'triple-jack',
+        [MODE_CONTINUOUS_JACK]: 'continuous-jack', [MODE_FALLING]: 'falling'
+    };
     let lanes = Number(readSetting('lanes', 4));
     if (![4, 5, 6].includes(lanes)) lanes = 4;
     let mode = Number(readSetting('mode', MODE_NORMAL));
-    if (![MODE_NORMAL, MODE_ENDLESS, MODE_PRACTICE, MODE_STAIRCASE, MODE_TRIANGLE, MODE_TRIPLE_JACK, MODE_CONTINUOUS_JACK].includes(mode)) mode = MODE_NORMAL;
+    if (!modeLabels[mode]) mode = MODE_NORMAL;
     let duration = Number(readSetting('duration', 20));
     if (!Number.isInteger(duration) || duration < 1 || duration > 3600) duration = 20;
     let soundMode = readSetting('sound', 'on');
@@ -42,12 +47,15 @@ const MODE_TRIPLE_JACK = 6, MODE_CONTINUOUS_JACK = 7;
     let generation = 0;
     const pressed = new Set();
     const badTimers = new Map();
+    const FALL_TRAVEL = 1500, FALL_INTERVAL = 400, FALL_WINDOW = 140;
+    let fallField, fallGuides, fallNotes, fallLine, fallLineY;
+    let falling = [], fallNext = 0, missed = 0, fallFrame = null, fallPausedAt = null;
 
     function playSound(id) {
         if (soundMode === 'on' && w.createjs && createjs.Sound) createjs.Sound.play(id);
     }
     function timedMode() { return mode === MODE_NORMAL; }
-    function modeText() { return I18N[{[MODE_NORMAL]: 'normal', [MODE_ENDLESS]: 'endless', [MODE_PRACTICE]: 'practice', [MODE_STAIRCASE]: 'staircase', [MODE_TRIANGLE]: 'triangle', [MODE_TRIPLE_JACK]: 'triple-jack', [MODE_CONTINUOUS_JACK]: 'continuous-jack'}[mode]]; }
+    function modeText() { return I18N[modeLabels[mode]]; }
     // Keep each pattern's progress across recycled layers; reset it for a new round.
     let stairStep = 0, stairDirection = 1;
     let triangleStep = 0, triangleOuter = 0, triangleCenter = 1;
@@ -101,7 +109,9 @@ const MODE_TRIPLE_JACK = 6, MODE_CONTINUOUS_JACK = 7;
         }
     }
     function buildBoard() {
-        board.replaceChildren();
+        for (const layer of layers || []) layer.remove();
+        fallField.style.setProperty('--fall-lanes', lanes);
+        fallGuides.replaceChildren(...Array.from({length: lanes}, () => document.createElement('span')));
         layers = [0, 1].map(index => {
             const layer = document.createElement('div');
             layer.id = 'GameLayer' + (index + 1);
@@ -121,12 +131,97 @@ const MODE_TRIPLE_JACK = 6, MODE_CONTINUOUS_JACK = 7;
         if (!body) return;
         blockSize = body.getBoundingClientRect().width / lanes;
         body.style.height = window.innerHeight + 'px';
+        if (mode === MODE_FALLING) {
+            fallLineY = fallLine.offsetTop;
+            if (playing && !over) drawFalling((fallPausedAt ?? performance.now()) - startedAt);
+            return;
+        }
         for (const layer of layers) {
             Array.from(layer.children).forEach((cell, index) => {
                 Object.assign(cell.style, {left: (index % lanes) * blockSize + 'px', bottom: Math.floor(index / lanes) * blockSize + 'px', width: blockSize + 'px', height: blockSize + 'px'});
             });
             layer.style.transform = 'translate3d(0,' + layer.rowOffset * blockSize + 'px,0)';
         }
+    }
+    function drawFalling(time) {
+        for (const note of falling) {
+            const y = fallLineY * (1 + (time - note.at) / FALL_TRAVEL);
+            note.cell.style.transform = 'translate3d(0,' + y + 'px,0) translateY(-50%)';
+        }
+    }
+    function advanceFalling(now) {
+        const time = Math.min(now, deadline) - startedAt;
+        // Expire skipped notes in the same clock used for rendering and input.
+        while (falling.length && time >= falling[0].at + FALL_WINDOW) {
+            falling.shift().cell.remove();
+            missed++;
+        }
+        const lastSpawn = Math.min(time + FALL_TRAVEL, duration * 1000 - FALL_WINDOW);
+        while (fallNext <= lastSpawn) {
+            if (time >= fallNext + FALL_WINDOW) missed++;
+            else {
+                const col = nextColumn();
+                const cell = document.createElement('div');
+                cell.className = 'fall-note t1';
+                cell.dataset.lane = col;
+                cell.style.left = (100 * col / lanes) + '%';
+                fallNotes.appendChild(cell);
+                falling.push({at: fallNext, col, cell});
+            }
+            fallNext += FALL_INTERVAL;
+        }
+        drawFalling(time);
+        if (now >= deadline) finish(true);
+        else updatePanel(now);
+    }
+    function stopFallingFrame() {
+        if (fallFrame !== null) cancelAnimationFrame(fallFrame);
+        fallFrame = null;
+    }
+    function fallingTick() {
+        fallFrame = null;
+        if (!playing || over || document.hidden || fallPausedAt !== null) return;
+        advanceFalling(performance.now());
+        if (!over) fallFrame = requestAnimationFrame(fallingTick);
+    }
+    function startFalling() {
+        playing = true;
+        const now = performance.now();
+        // Give the first note its full travel time before starting the round timer.
+        startedAt = now + FALL_TRAVEL;
+        deadline = startedAt + duration * 1000;
+        if (document.hidden) fallPausedAt = now;
+        else fallingTick();
+    }
+    function onVisibilityChange() {
+        if (mode !== MODE_FALLING) { tick(); return; }
+        if (!playing || over) return;
+        const now = performance.now();
+        if (document.hidden) {
+            if (fallPausedAt === null) fallPausedAt = now;
+            stopFallingFrame();
+        } else if (fallPausedAt !== null) {
+            const pause = now - fallPausedAt;
+            startedAt += pause;
+            deadline += pause;
+            fallPausedAt = null;
+            fallingTick();
+        }
+    }
+    function hitFalling(col) {
+        if (!playing || document.hidden || fallPausedAt !== null) return;
+        const now = performance.now();
+        advanceFalling(now);
+        if (over) return;
+        const index = falling.findIndex(note => note.col === col && Math.abs(now - startedAt - note.at) <= FALL_WINDOW);
+        const hit = index !== -1;
+        fallGuides.children[col].animate?.(
+            [{backgroundColor: hit ? '#64cfaa99' : '#f47a7499'}, {backgroundColor: 'transparent'}], 160);
+        playSound(hit ? 'tap' : 'err');
+        if (!hit) return;
+        falling.splice(index, 1)[0].cell.remove();
+        score++;
+        updatePanel(now);
     }
     function clearBad(cell) {
         clearTimeout(badTimers.get(cell));
@@ -147,6 +242,7 @@ const MODE_TRIPLE_JACK = 6, MODE_CONTINUOUS_JACK = 7;
         }
     }
     function clearTimers() {
+        stopFallingFrame();
         clearInterval(clock);
         clearTimeout(resultTimer);
         clock = resultTimer = null;
@@ -158,6 +254,11 @@ const MODE_TRIPLE_JACK = 6, MODE_CONTINUOUS_JACK = 7;
         clearTimers();
         targets = [];
         targetIndex = score = 0;
+        falling = [];
+        fallNext = missed = 0;
+        fallPausedAt = null;
+        fallNotes.replaceChildren();
+        for (const lane of fallGuides.children) for (const effect of lane.getAnimations?.() || []) effect.cancel();
         stairStep = 0;
         triangleStep = 0;
         tripleStep = 0;
@@ -166,17 +267,26 @@ const MODE_TRIPLE_JACK = 6, MODE_CONTINUOUS_JACK = 7;
         startedAt = endedAt = deadline = 0;
         board.classList.remove('flash');
         $('#GameScoreLayer').hide();
-        layers[0].rowOffset = 0;
-        layers[1].rowOffset = -10;
-        fillLayer(layers[0], true);
-        fillLayer(layers[1], false);
+        const auto = mode === MODE_FALLING;
+        body.classList.toggle('falling-mode', auto);
+        fallField.hidden = !auto || welcome;
+        if (!auto) {
+            layers[0].rowOffset = 0;
+            layers[1].rowOffset = -10;
+            fillLayer(layers[0], true);
+            fillLayer(layers[1], false);
+        }
         layout();
         updatePanel();
     }
     function elapsed() { return startedAt ? Math.max(0, ((endedAt || performance.now()) - startedAt) / 1000) : 0; }
     function cps() { const seconds = elapsed(); return seconds > 0 ? score / seconds : 0; }
-    function updatePanel() {
-        if (timedMode()) {
+    function updatePanel(now = performance.now()) {
+        if (mode === MODE_FALLING) {
+            const seconds = playing ? Math.min(duration, Math.max(0, Math.ceil((deadline - now) / 1000))) : duration;
+            const text = seconds + 's  ·  ' + I18N.score + ' ' + score + '  ·  ' + I18N.missed + ' ' + missed;
+            if (panel.textContent !== text) panel.textContent = text;
+        } else if (timedMode()) {
             panel.textContent = over && endedAt >= deadline && deadline ? I18N['time-up'] : 'TIME:' + (playing ? Math.max(0, Math.ceil((deadline - performance.now()) / 1000)) : duration);
         } else if (mode === MODE_ENDLESS) {
             panel.textContent = 'CPS:' + (elapsed() < 2 ? (I18N.calculating || '…') : cps().toFixed(2));
@@ -194,6 +304,7 @@ const MODE_TRIPLE_JACK = 6, MODE_CONTINUOUS_JACK = 7;
         if (over) return;
         over = true;
         endedAt = timeout ? deadline : performance.now();
+        stopFallingFrame();
         clearInterval(clock);
         clock = null;
         if (timeout) { board.classList.add('flash'); playSound('end'); }
@@ -213,10 +324,12 @@ const MODE_TRIPLE_JACK = 6, MODE_CONTINUOUS_JACK = 7;
         const best = Math.max(Number.isFinite(stored) ? stored : 0, result);
         store(bestKey, best);
         const level = rate <= 5 ? 1 : rate <= 8 ? 2 : rate <= 10 ? 3 : rate <= 15 ? 4 : 5;
-        $('#GameScoreLayer-text').text(I18N['text-level-' + level]);
+        $('#GameScoreLayer-text').text(I18N[mode === MODE_FALLING ? 'time-up' : 'text-level-' + level]);
         $('#result-context').text(lanes + 'K · ' + modeText() + ' · ' + duration + 's');
         $('#cps').text(rate.toFixed(2));
         $('#score').text(score);
+        $('#missed').text(missed);
+        document.getElementById('GameScoreLayer-missed').hidden = mode !== MODE_FALLING;
         $('#best').text(mode === MODE_ENDLESS ? best.toFixed(2) : best);
         $('#GameScoreLayer-score').toggle(mode !== MODE_ENDLESS);
         $('#GameScoreLayer').show();
@@ -224,6 +337,7 @@ const MODE_TRIPLE_JACK = 6, MODE_CONTINUOUS_JACK = 7;
     }
     function hit(col) {
         if (welcome || over || col < 0 || col >= lanes) return;
+        if (mode === MODE_FALLING) { hitFalling(col); return; }
         if (playing && timedMode() && performance.now() >= deadline) { finish(true); return; }
         const target = targets[targetIndex];
         if (!target) return;
@@ -278,6 +392,10 @@ const MODE_TRIPLE_JACK = 6, MODE_CONTINUOUS_JACK = 7;
         body = document.getElementById('gameBody');
         board = document.getElementById('GameLayerBG');
         panel = document.getElementById('GameTimeLayer');
+        fallField = document.getElementById('fall-field');
+        fallGuides = document.getElementById('fall-guides');
+        fallNotes = document.getElementById('fall-notes');
+        fallLine = document.getElementById('fall-line');
         buildBoard();
         for (const count of [4, 5, 6]) $('#keyboard-' + count).val(keysets[count]);
         $('#gameTime').val(duration);
@@ -306,7 +424,7 @@ const MODE_TRIPLE_JACK = 6, MODE_CONTINUOUS_JACK = 7;
         document.addEventListener('keyup', e => pressed.delete(e.key.toLowerCase()));
         w.addEventListener('blur', () => pressed.clear());
         w.addEventListener('resize', layout);
-        document.addEventListener('visibilitychange', tick);
+        document.addEventListener('visibilitychange', onVisibilityChange);
         updateHints();
         restart();
     };
@@ -320,14 +438,17 @@ const MODE_TRIPLE_JACK = 6, MODE_CONTINUOUS_JACK = 7;
         restart();
     };
     w.changeMode = function (value) {
-        if (!welcome || ![MODE_NORMAL, MODE_ENDLESS, MODE_PRACTICE, MODE_STAIRCASE, MODE_TRIANGLE, MODE_TRIPLE_JACK, MODE_CONTINUOUS_JACK].includes(value)) return;
+        if (!welcome || !Number.isInteger(value) || !modeLabels[value]) return;
         mode = value;
         store('mode', mode);
         updateHints();
         restart();
     };
-    w.readyBtn = function () { restart(); welcome = false; $('#welcome').hide(); };
-    w.replayBtn = restart;
+    w.readyBtn = function () { welcome = false; $('#welcome').hide(); w.replayBtn(); };
+    w.replayBtn = function () {
+        restart();
+        if (!welcome && mode === MODE_FALLING) startFalling();
+    };
     w.backBtn = function () { welcome = true; restart(); $('#welcome').show(); };
     w.show_setting = function () { $('#btn_group,#desc,#lane-options').hide(); $('#setting').show(); };
     w.show_btn = function () { $('#setting').hide(); $('#btn_group,#desc,#lane-options').show(); };

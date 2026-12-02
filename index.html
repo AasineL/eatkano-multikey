@@ -17,7 +17,13 @@
 
 <body onload="init()">
 <div id="gameBody">
-    <div id="GameLayerBG"></div>
+    <div id="GameLayerBG">
+        <div id="fall-field" hidden aria-hidden="true">
+            <div id="fall-guides"></div>
+            <div id="fall-notes"></div>
+            <div id="fall-line"></div>
+        </div>
+    </div>
     <div id="GameTimeLayer" class="text-center" aria-live="off"></div>
     <div id="lane-keys" aria-hidden="true"></div>
 </div>
@@ -32,6 +38,10 @@
         <div id="GameScoreLayer-score" class="mb-2 d-flex flex-row justify-content-center text-start">
             <div class="col-3" data-i18n="score"></div>
             <div class="col-2" id="score"></div>
+        </div>
+        <div id="GameScoreLayer-missed" class="mb-2 d-flex flex-row justify-content-center text-start" hidden>
+            <div class="col-3" data-i18n="missed">漏击</div>
+            <div class="col-2" id="missed"></div>
         </div>
         <div id="GameScoreLayer-bast" class="mb-2 d-flex flex-row justify-content-center text-start">
             <div class="col-3" data-i18n="best"></div>
@@ -76,6 +86,7 @@
                             <li><a class="dropdown-item" onclick="changeMode(MODE_TRIANGLE)" data-i18n="triangle">三角形键型</a></li>
                             <li><a class="dropdown-item" onclick="changeMode(MODE_TRIPLE_JACK)" data-i18n="triple-jack">三连纵</a></li>
                             <li><a class="dropdown-item" onclick="changeMode(MODE_CONTINUOUS_JACK)" data-i18n="continuous-jack">连续纵连</a></li>
+                            <li><a class="dropdown-item" onclick="changeMode(MODE_FALLING)" data-i18n="falling">自动下落</a></li>
                         </ul>
                     </div>
                     <a class="btn btn-secondary btn-lg" onclick="show_setting()" data-i18n="settings">SETTINGS-I18N</a>
