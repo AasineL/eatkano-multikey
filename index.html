@@ -25,6 +25,7 @@
         </div>
     </div>
     <div id="GameTimeLayer" class="text-center" aria-live="off"></div>
+    <button type="button" id="fall-end" class="btn btn-sm btn-outline-dark" data-i18n="fall-end" hidden>结束</button>
     <div id="lane-keys" aria-hidden="true"></div>
 </div>
 <div id="GameScoreLayer" class="BBOX SHADE bgc1" style="display:none;">
@@ -120,11 +121,21 @@
                     <input type="text" id="keyboard-6" class="form-control" placeholder="SDFJKL" autocomplete="off" autocapitalize="off" spellcheck="false">
                 </div>
                 <div class="input-group mb-3">
-                    <div class="input-group-prepend col-2">
-                        <span data-i18n="time" class="input-group-text">TIME-I18N</span>
-                    </div>
-                    <input data-placeholder-i18n="default-20s" type="number" id="gameTime" class="form-control" min="1" max="3600" step="1" placeholder="default-20s" aria-label="Seconds">
+                    <label for="gameTime" data-i18n="normal-duration" class="input-group-text">普通模式时长</label>
+                    <input data-placeholder-i18n="default-20s" type="number" id="gameTime" class="form-control" min="1" max="3600" step="1" placeholder="default-20s">
                 </div>
+                <fieldset class="mb-3 text-start">
+                    <legend class="fs-6 fw-bold" data-i18n="falling">自动下落</legend>
+                    <div class="input-group mb-2">
+                        <label for="fall-speed" data-i18n="fall-speed" class="input-group-text">初始下落速度</label>
+                        <input type="number" id="fall-speed" class="form-control" min="0.5" max="2" step="0.1" inputmode="decimal" required>
+                        <span class="input-group-text" aria-hidden="true">×</span>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input type="checkbox" id="fall-accelerate" class="form-check-input">
+                        <label for="fall-accelerate" data-i18n="fall-accelerate" class="form-check-label">随时间逐渐加速</label>
+                    </div>
+                </fieldset>
                 <div id="settings-error" role="alert" class="mb-2"></div>
                 <button type="button" class="btn btn-secondary btn-lg" onclick="save_cookie()" data-i18n="ok">OK-I18N</button>
             </div>

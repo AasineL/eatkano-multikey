@@ -306,7 +306,7 @@ html, body { height: 100%; overflow: hidden; font-size: clamp(10px, 2.7vw, 20px)
 #fall-guides { display: grid; grid-template-columns: repeat(var(--fall-lanes), minmax(0, 1fr)); background: #f2fafb; }
 #fall-guides span + span { border-left: 1px solid #bddde2; }
 #fall-guides span:nth-child(even) { background-color: #e5f3f5; }
-#fall-line { position: absolute; top: 84%; inset-inline: 0; height: 3px; transform: translateY(-50%); background: #276c74; pointer-events: none; }
+#fall-line { position: absolute; top: 80%; inset-inline: 0; height: 3px; transform: translateY(-50%); background: #276c74; pointer-events: none; }
 .fall-note {
     position: absolute;
     top: 0;
@@ -318,11 +318,16 @@ html, body { height: 100%; overflow: hidden; font-size: clamp(10px, 2.7vw, 20px)
 }
 .falling-mode #GameTimeLayer {
     top: .5rem;
+    left: .5rem;
+    right: 5.5rem;
+    width: auto;
+    text-align: left !important;
     font-size: 1.2rem;
     font-weight: 700;
     color: #24414b;
     text-shadow: 0 0 3px #fff, 0 0 3px #fff;
 }
+#fall-end { position: absolute; top: .5rem; right: .5rem; z-index: 3; min-height: 32px; }
 #GameScoreLayer-missed[hidden] { display: none !important; }
 #mode { white-space: normal; }
 .dropdown-menu { max-height: min(50dvh, 20rem); overflow-y: auto; }
