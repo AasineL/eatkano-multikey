@@ -48,9 +48,9 @@ const MODE_TRIPLE_JACK = 6, MODE_CONTINUOUS_JACK = 7, MODE_FALLING = 8;
     const pressed = new Set();
     const badTimers = new Map();
     const FALL_TRAVEL = 1500, FALL_INTERVAL = 400, FALL_WINDOW = 140;
-    const FALL_ACCELERATION = 0.02 / 1000, FALL_MAX_SPEED = 2.5;
+    const FALL_ACCELERATION = 0.02 / 1000, FALL_MAX_SPEED = 5;
     function validFallSpeed(value) {
-        return value >= 0.5 && value <= 2 && Number.isInteger(value * 10);
+        return value >= 0.5 && value <= FALL_MAX_SPEED && Number.isInteger(value * 10);
     }
     let fallSpeed = Number(readSetting('fallSpeed', 1));
     if (!validFallSpeed(fallSpeed)) fallSpeed = 1;

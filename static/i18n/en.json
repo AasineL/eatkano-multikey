@@ -17,7 +17,7 @@
   "normal-duration": "Normal duration",
   "fall-speed": "Initial fall speed",
   "fall-accelerate": "Speed up over time",
-  "invalid-fall-speed": "Enter a speed from 0.5 to 2.0 in steps of 0.1.",
+  "invalid-fall-speed": "Enter a speed from 0.5 to 5.0 in steps of 0.1.",
   "fall-end": "End",
   "fall-result": "Falling Notes Results",
   "missed": "Misses",

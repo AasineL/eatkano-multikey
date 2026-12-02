@@ -17,7 +17,7 @@
   "normal-duration": "通常モードの時間",
   "fall-speed": "初期落下速度",
   "fall-accelerate": "時間経過で加速",
-  "invalid-fall-speed": "速度は0.5〜2.0の範囲で0.1刻みで入力してください。",
+  "invalid-fall-speed": "速度は0.5〜5.0の範囲で0.1刻みで入力してください。",
   "fall-end": "終了",
   "fall-result": "自動落下の結果",
   "missed": "ミス",
